@@ -64,7 +64,7 @@ def get_oc():
         pl = round(max(sp - spot, 0) + 145.0 * math.exp(-abs(spot - sp) / 220.0), 2)
         rows.append({"strike": float(sp), "ce_d": cd, "ce_g": cg, "ce_t": ct, "ce_v": cv, "ce_iv": 13.5, "ce_ltp": cl, "pe_d": pd_v, "pe_g": pg, "pe_t": pt, "pe_v": pv, "pe_iv": 13.5, "pe_ltp": pl})
     return spot, spot, "Current-Week", pd.DataFrame(rows)
-     def enforce_132(df_in):
+    def enforce_132(df_in):
         l1, l2, l3 = int(df_in.iloc[0]["Lots"]), int(df_in.iloc[1]["Lots"]), int(df_in.iloc[2]["Lots"])
         vs = min(l1 // 1, l2 // 3, l3 // 2)
         dfc = df_in.copy()
