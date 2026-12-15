@@ -64,12 +64,12 @@ def get_oc():
         pl = round(max(sp - spot, 0) + 145.0 * math.exp(-abs(spot - sp) / 220.0), 2)
         rows.append({"strike": float(sp), "ce_d": cd, "ce_g": cg, "ce_t": ct, "ce_v": cv, "ce_iv": 13.5, "ce_ltp": cl, "pe_d": pd_v, "pe_g": pg, "pe_t": pt, "pe_v": pv, "pe_iv": 13.5, "pe_ltp": pl})
     return spot, spot, "Current-Week", pd.DataFrame(rows)
-    def enforce_132(df_in):
-    l1, l2, l3 = int(df_in.iloc[0]["Lots"]), int(df_in.iloc[1]["Lots"]), int(df_in.iloc[2]["Lots"])
-    vs = min(l1 // 1, l2 // 3, l3 // 2)
-    dfc = df_in.copy()
-    if vs >= 1: dfc.at[0, "Lots"], dfc.at[1, "Lots"], dfc.at[2, "Lots"] = vs, 3 * vs, 2 * vs
-    return dfc, vs, (l1 - vs) + (l2 - 3 * vs) + (l3 - 2 * vs)
+     def enforce_132(df_in):
+        l1, l2, l3 = int(df_in.iloc[0]["Lots"]), int(df_in.iloc[1]["Lots"]), int(df_in.iloc[2]["Lots"])
+        vs = min(l1 // 1, l2 // 3, l3 // 2)
+        dfc = df_in.copy()
+        if vs >= 1: dfc.at[0, "Lots"], dfc.at[1, "Lots"], dfc.at[2, "Lots"] = vs, 3 * vs, 2 * vs
+        return dfc, vs, (l1 - vs) + (l2 - 3 * vs) + (l3 - 2 * vs)
 
 def build(spot, df_oc, side):
     df100, atm, m = df_oc[df_oc["strike"] % 100 == 0].copy(), round(spot / 100.0) * 100.0, (int(mult) if mult_on else 1)
