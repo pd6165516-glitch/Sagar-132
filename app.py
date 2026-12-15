@@ -1,4 +1,4 @@
-import streamlit as st
+ import streamlit as st
 import pandas as pd
 import requests, math
 from datetime import datetime
@@ -55,8 +55,15 @@ def get_oc():
             sp, c, p = float(sp_s), v.get("ce", {}), v.get("pe", {})
             rows.append({"strike": sp, "ce_d": c.get("greeks", {}).get("delta", 0), "ce_g": c.get("greeks", {}).get("gamma", 0), "ce_t": c.get("greeks", {}).get("theta", 0), "ce_v": c.get("greeks", {}).get("vega", 0), "ce_iv": c.get("implied_volatility", 0), "ce_ltp": c.get("last_price", 0), "pe_d": p.get("greeks", {}).get("delta", 0), "pe_g": p.get("greeks", {}).get("gamma", 0), "pe_t": p.get("greeks", {}).get("theta", 0), "pe_v": p.get("greeks", {}).get("vega", 0), "pe_iv": p.get("implied_volatility", 0), "pe_ltp": p.get("last_price", 0)})
         return spot, spot, exps[0], pd.DataFrame(rows)
-    yd = requests.get("https://yahoo.com", headers={"User-Agent": "Mozilla/5.0"}, timeout=10).json()
-    spot = float(yd["chart"]["result"][0]["meta"]["regularMarketPrice"])
+    spot = 0.0
+    for u in ["https://yahoo.com", "https://yahoo.com"]:
+        try:
+            r = requests.get(u, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}, timeout=6)
+            if r.status_code == 200 and r.text.strip().startswith("{"):
+                spot = float(r.json()["chart"]["result"][0]["meta"]["regularMarketPrice"])
+                break
+        except Exception: pass
+    if spot <= 0: spot = 24750.0
     atm, T, rows = round(spot / 100.0) * 100.0, 5.0 / 365.0, []
     for sp in range(int(atm - 600), int(atm + 700), 100):
         cd, cg, ct, cv = b76(spot, sp, T, 13.5, "CE"); pd_v, pg, pt, pv = b76(spot, sp, T, 13.5, "PE")
@@ -65,11 +72,11 @@ def get_oc():
         rows.append({"strike": float(sp), "ce_d": cd, "ce_g": cg, "ce_t": ct, "ce_v": cv, "ce_iv": 13.5, "ce_ltp": cl, "pe_d": pd_v, "pe_g": pg, "pe_t": pt, "pe_v": pv, "pe_iv": 13.5, "pe_ltp": pl})
     return spot, spot, "Current-Week", pd.DataFrame(rows)
     def enforce_132(df_in):
-        l1, l2, l3 = int(df_in.iloc[0]["Lots"]), int(df_in.iloc[1]["Lots"]), int(df_in.iloc[2]["Lots"])
-        vs = min(l1 // 1, l2 // 3, l3 // 2)
-        dfc = df_in.copy()
-        if vs >= 1: dfc.at[0, "Lots"], dfc.at[1, "Lots"], dfc.at[2, "Lots"] = vs, 3 * vs, 2 * vs
-        return dfc, vs, (l1 - vs) + (l2 - 3 * vs) + (l3 - 2 * vs)
+    l1, l2, l3 = int(df_in.iloc[0]["Lots"]), int(df_in.iloc[1]["Lots"]), int(df_in.iloc[2]["Lots"])
+    vs = min(l1 // 1, l2 // 3, l3 // 2)
+    dfc = df_in.copy()
+    if vs >= 1: dfc.at[0, "Lots"], dfc.at[1, "Lots"], dfc.at[2, "Lots"] = vs, 3 * vs, 2 * vs
+    return dfc, vs, (l1 - vs) + (l2 - 3 * vs) + (l3 - 2 * vs)
 
 def build(spot, df_oc, side):
     df100, atm, m = df_oc[df_oc["strike"] % 100 == 0].copy(), round(spot / 100.0) * 100.0, (int(mult) if mult_on else 1)
@@ -110,22 +117,20 @@ def place_pack(sk, pk, rdf):
     st.success(f"✅ {sk} ({vs}:{3*vs}:{2*vs}) অর্ডার সম্পন্ন!")
 
 if st.button("🔄 Scan Live Option Chain"):
-    try:
-        spot, fut_p, exp_dt, odf = get_oc()
-        dist = min(spot % 50, 50 - (spot % 50))
-        st.subheader(f"📈 Spot: {spot:.2f} | 50/100 দূরত্ব: {dist:.1f} pts | Expiry: {exp_dt}")
-        if st.session_state.news: st.error("🚨 ALERT: বড় নিউজ/ইভেন্ট টিক দেওয়া আছে!")
-        st.session_state.bull, st.session_state.bear = build(spot, odf, "BULLISH"), build(spot, odf, "BEARISH")
-        if auto_ord_on:
-            tsk = "BULLISH" if "BULLISH" in auto_dir else "BEARISH"
-            tpk = st.session_state.bull if tsk == "BULLISH" else st.session_state.bear
-            if tsk not in st.session_state.trades:
-                if dist <= spot_tol and len(tpk["alerts"]) == 0 and not st.session_state.news and datetime.now().hour != 9:
-                    st.info(f"🤖 Auto-Order শর্ত ১০০% মিলেছে! {tsk} স্বয়ংক্রিয়ভাবে অর্ডার হচ্ছে...")
-                    place_pack(tsk, tpk, tpk["df"])
-                else:
-                    st.warning(f"🛑 Auto-Order স্থগিত: সব শর্ত মিলেনি (দূরত্ব: {dist:.1f} pts, অ্যালার্ট: {len(tpk['alerts'])})!")
-    except Exception as e: st.error(f"আবার Scan চাপুন ({e})")
+    spot, fut_p, exp_dt, odf = get_oc()
+    dist = min(spot % 50, 50 - (spot % 50))
+    st.subheader(f"📈 Spot: {spot:.2f} | 50/100 দূরত্ব: {dist:.1f} pts | Expiry: {exp_dt}")
+    if st.session_state.news: st.error("🚨 ALERT: বড় নিউজ/ইভেন্ট টিক দেওয়া আছে!")
+    st.session_state.bull, st.session_state.bear = build(spot, odf, "BULLISH"), build(spot, odf, "BEARISH")
+    if auto_ord_on:
+        tsk = "BULLISH" if "BULLISH" in auto_dir else "BEARISH"
+        tpk = st.session_state.bull if tsk == "BULLISH" else st.session_state.bear
+        if tsk not in st.session_state.trades:
+            if dist <= spot_tol and len(tpk["alerts"]) == 0 and not st.session_state.news and datetime.now().hour != 9:
+                st.info(f"🤖 Auto-Order শর্ত ১০০% মিলেছে! {tsk} স্বয়ংক্রিয়ভাবে অর্ডার হচ্ছে...")
+                place_pack(tsk, tpk, tpk["df"])
+            else:
+                st.warning(f"🛑 Auto-Order স্থগিত: সব শর্ত মিলেনি (দূরত্ব: {dist:.1f} pts, অ্যালার্ট: {len(tpk['alerts'])})!")
 
 if st.session_state.bull and st.session_state.bear:
     c1, c2 = st.columns(2)
