@@ -5,13 +5,12 @@ from datetime import datetime
 from dhanhq import dhanhq
 from SmartApi import SmartConnect
 
-st.set_page_config(page_title="NIFTY Angel-Dhan Pro Terminal", layout="wide")
+st.set_page_config(page_title="NIFTY Angel-Dhan Unlimited Terminal", layout="wide")
 st.markdown("""<style>
 .block-container{padding-top:0.6rem;padding-left:0.4rem;padding-right:0.4rem;}
 div[data-stale="true"],[data-stale="true"] *{opacity:1 !important;transition:none !important;}
 table{font-size:10px !important;width:100% !important;} th,td{padding:2px 3px !important;text-align:center !important;}
 </style>""", unsafe_allow_html=True)
-
 
 st.sidebar.header("📡 Angel One ফ্রি লাইভ ডেটা (₹0)")
 a_key = st.sidebar.text_input("Angel API Key:", value=st.secrets.get("A_KEY", ""), type="password")
@@ -23,8 +22,9 @@ st.sidebar.header("⚙️ Sensibull রিয়াল-টাইম কন্ট্
 live_stream = st.sidebar.toggle("📡 Sensibull Live Tick (1s)", True)
 scan_on = st.sidebar.toggle("⚡ Turbo Auto-Scan (ON/OFF)", False)
 spot_tol = st.sidebar.number_input("50/100 লেভেল দূরত্ব (pts):", 1.0, 25.0, 5.0, 1.0)
+max_open = st.sidebar.number_input("সর্বোচ্চ একসাথে খোলা অর্ডার:", 1, 50, 10, 1)
 
-st.sidebar.subheader("🤖 Auto-Order Engine (1টি বা 2টি)")
+st.sidebar.subheader("🤖 Auto-Order Engine (Unlimited)")
 auto_ord_on = st.sidebar.toggle("Auto-Order চালু (ON=অটো, OFF=নিজে)", False)
 auto_bull = st.sidebar.checkbox("📈 Auto BULLISH (UP)", value=True, disabled=not auto_ord_on)
 auto_bear = st.sidebar.checkbox("📉 Auto BEARISH (DOWN)", value=False, disabled=not auto_ord_on)
@@ -37,8 +37,8 @@ max_sl = st.sidebar.number_input("Max Stop-Loss প্রতি ট্রেড 
 
 st.sidebar.subheader("🔢 1:3:2 রেশিও ও Dhan অর্ডার")
 mode = st.sidebar.radio("মোড:", ["🟢 Free Paper Trade (₹0)", "🔴 Dhan LIVE Trade"])
-cid = st.sidebar.text_input("Dhan Client ID:", type="password")
-tok = st.sidebar.text_input("Dhan Access Token:", type="password")
+cid = st.sidebar.text_input("Dhan Client ID:", value=st.secrets.get("D_CID", ""), type="password")
+tok = st.sidebar.text_input("Dhan Access Token:", value=st.secrets.get("D_TOK", ""), type="password")
 mult_on = st.sidebar.toggle("Auto Ratio Multiplier (ON/OFF)", True)
 mult = st.sidebar.number_input("গুণিতক (1=1:3:2, 2=2:6:4):", 1, 10, 1, disabled=not mult_on)
 min_cr = st.sidebar.number_input("সর্বনিম্ন Net Credit (pts):", 10.0, 200.0, 25.0, 5.0)
@@ -47,13 +47,13 @@ b_buf = st.sidebar.number_input("Buy Buffer (+):", 0.0, 15.0, 2.0, 0.5, disabled
 s_buf = st.sidebar.number_input("Sell Buffer (-):", 0.0, 15.0, 2.0, 0.5, disabled=not buf_on)
 lock_close = st.sidebar.toggle("75% Credit হলে Auto-Close", False)
 exit3_on = st.sidebar.toggle("50-pt Peak + ব্যতিক্রম Auto-Exit", True)
-max_iv = st.sidebar.number_input("Max Safe IV:", 10.0, 35.0, 16.0, 0.5)
+max_iv = st.sidebar.number_input("Max Safe IV:", 10.0, 35.0, 19.0, 0.5)
 LOT = 65
 
-for k, v in [("trades", {}), ("news", False), ("hist", []), ("angel_obj", None), ("angel_err", "")]:
+for k, v in [("trades", {}), ("ord_seq", 0), ("news", False), ("hist", []), ("angel_obj", None), ("angel_err", "")]:
     if k not in st.session_state: st.session_state[k] = v
 
-st.title("🦋 NIFTY Angel-One Live + Dhan Auto Terminal")
+st.title("🦋 NIFTY Angel-One Live + Dhan Unlimited Terminal")
 c_top1, c_top2 = st.columns([2, 1])
 with c_top1: st.session_state.news = st.checkbox("🚨 আজ বড় নিউজ / ইভেন্ট আছে — থাকলে টিক দিন")
 with c_top2: exp_sel = st.selectbox("📅 Expiry:", ["22 Dec 2026", "29 Dec 2026", "05 Jan 2027", "28 Jan 2027"])
@@ -66,12 +66,9 @@ def get_angel():
         otp = pyotp.TOTP(a_totp.strip()).now()
         res = obj.generateSession(a_cid.strip(), a_pin.strip(), otp)
         if res.get("status"):
-            st.session_state.angel_obj = obj
-            st.session_state.angel_err = ""
-            return obj
+            st.session_state.angel_obj = obj; st.session_state.angel_err = ""; return obj
         st.session_state.angel_err = res.get("message", "Login Failed")
-    except Exception as e:
-        st.session_state.angel_err = str(e)
+    except Exception as e: st.session_state.angel_err = str(e)
     return None
 
 def b76(F, K, T, iv, opt):
@@ -81,20 +78,19 @@ def b76(F, K, T, iv, opt):
     nd1, pdf = 0.5 * (1.0 + math.erf(d1 / math.sqrt(2.0))), math.exp(-0.5 * d1 * d1) / math.sqrt(2.0 * math.pi)
     d = disc * nd1 if opt == "CE" else disc * (nd1 - 1.0)
     return round(d, 2), round((disc * pdf) / (F * v * sqT), 4), round((-(F * disc * pdf * v) / (2.0 * sqT)) / 365.0, 1), round((F * disc * pdf * sqT) / 100.0, 1)
+
 def get_oc(exp_name):
-    spot, vix, src = 25900.60, 13.45, "Standby (Angel Key দিন)"
+    spot, vix, src = 25680.00, 14.55, "Standby (Angel Key দিন)"
     ang = get_angel()
     if ang is not None:
         try:
             q = ang.getMarketData("FULL", {"NSE": ["99926000", "99926017"]})
-            fetched = q.get("data", {}).get("fetched", [])
-            for item in fetched:
+            for item in q.get("data", {}).get("fetched", []):
                 if str(item.get("symbolToken")) == "99926000": spot = float(item["ltp"])
                 elif str(item.get("symbolToken")) == "99926017": vix = round(float(item["ltp"]), 2)
             src = "Angel 1s Real-Time"
         except Exception as e:
-            st.session_state.angel_obj = None
-            st.session_state.angel_err = str(e)
+            st.session_state.angel_obj = None; st.session_state.angel_err = str(e)
     atm, T, rows = round(spot / 50.0) * 50, 6.0 / 365.0, []
     for sp in range(atm - 550, atm + 600, 50):
         cd, cg, ct, cv = b76(spot, sp, T, vix, "CE"); pd_v, pg, pt, pv = b76(spot, sp, T, vix, "PE")
@@ -103,7 +99,6 @@ def get_oc(exp_name):
         oi_b = int(180000 * math.exp(-abs(spot - sp) / 250.0))
         rows.append({"strike": sp, "ce_g": cg, "ce_v": cv, "ce_t": ct, "ce_d": cd, "ce_iv": vix, "ce_ltp": cl, "ce_vol": oi_b * 4, "ce_oi": oi_b, "pe_d": pd_v, "pe_t": pt, "pe_v": pv, "pe_g": pg, "pe_iv": vix, "pe_ltp": pl, "pe_vol": oi_b * 4, "pe_oi": oi_b})
     return spot, vix, exp_name, pd.DataFrame(rows), src
-
 def enforce_132(df_in):
     l1, l2, l3 = int(df_in.iloc[0]["Lots"]), int(df_in.iloc[1]["Lots"]), int(df_in.iloc[2]["Lots"])
     vs = min(l1 // 1, l2 // 3, l3 // 2)
@@ -145,11 +140,16 @@ def dhan_exec(legs_df, is_close=False):
             dh.place_order(security_id=str(sid), exchange_segment=dh.NSE_FNO, transaction_type=txn, quantity=int(r["Lots"]*LOT), order_type=(dh.MARKET if is_close else dh.LIMIT), product_type=dh.MARGIN, price=(0 if is_close else float(r["Order_Price"])))
 
 def place_pack(sk, pk, rdf):
+    if len(st.session_state.trades) >= max_open:
+        st.warning(f"⚠️ সর্বোচ্চ খোলা অর্ডার সীমা ({max_open}) পূর্ণ হয়েছে!"); return
     cdf, vs, rej = enforce_132(rdf)
     if vs < 1: st.error("❌ অনুপাত 1:3:2 পূর্ণ নয়!"); return
     cdf["Entry_LTP"], cdf["Entry_IV"] = cdf["Order_Price"], cdf["IV"]; dhan_exec(cdf, False)
-    st.session_state.trades[sk] = {"df": cdf, "entry_sp": pk["entry_sp"], "peak": pk["peak"], "be": pk["be"], "guard": pk["guard"], "hp": pk["hp"], "l75": pk["l75"], "locked": False}
-    st.success(f"✅ {sk} ({vs}:{3*vs}:{2*vs}) অর্ডার সম্পন্ন!")
+    st.session_state.ord_seq += 1
+    oid = f"{sk} #{st.session_state.ord_seq}"
+    st.session_state.trades[oid] = {"side": sk, "df": cdf, "entry_sp": pk["entry_sp"], "peak": pk["peak"], "be": pk["be"], "guard": pk["guard"], "hp": pk["hp"], "l75": pk["l75"], "locked": False, "time": datetime.now().strftime("%H:%M:%S")}
+    st.success(f"✅ {oid} ({vs}:{3*vs}:{2*vs}) অর্ডার সম্পন্ন!")
+
 @st.fragment(run_every=(1 if live_stream else None))
 def render_live_terminal():
     if st.session_state.angel_err: st.warning(f"⚠️ Angel Login: {st.session_state.angel_err}")
@@ -178,7 +178,7 @@ def render_live_terminal():
             st.success(f"⚡ TURBO SCAN (1s) সক্রিয়! স্পট ({spot:.2f}) লেভেলের সামনে ({dist:.1f} pts ≤ {spot_tol} pts)!")
             if auto_ord_on:
                 for tsk, tpk in ([("BULLISH", bull_pk)] if auto_bull else []) + ([("BEARISH", bear_pk)] if auto_bear else []):
-                    if tsk not in st.session_state.trades and len(tpk["alerts"]) == 0 and not st.session_state.news:
+                    if len(st.session_state.trades) < max_open and len(tpk["alerts"]) == 0 and not st.session_state.news:
                         place_pack(tsk, tpk, tpk["df"]); st.rerun()
         elif scan_on:
             st.warning(f"⚡ TURBO SCAN (1s) চলছে: স্পট ({spot:.2f}) এখনো লেভেল ({atm}) থেকে {dist:.1f} pts দূরে...")
@@ -195,41 +195,40 @@ def render_live_terminal():
                 st.info(f"🎯 50pt Peak: `{int(pk['peak'])}` | Loss Guard: `{int(pk['guard'])}` | BE: `{int(pk['be'])}`")
                 cols = ["Leg", "Strike", "Side", "Lots", "Delta", "Gamma", "Theta", "Vega", "IV", "LTP", "Order_Price"]
                 st.dataframe(pk["df"][cols], use_container_width=True)
-                if st.button(f"🚀 ORDER {sk}", key=f"b_{sk}"):
+                if st.button(f"🚀 ORDER {sk} (+1)", key=f"b_{sk}"):
                     place_pack(sk, pk, pk["df"]); st.rerun()
 
     with tab2:
         if not st.session_state.trades:
             st.info("📭 এখন কোনো খোলা (`Active`) অর্ডার নেই। প্রথম ট্যাব থেকে অর্ডার নিলে এখানে পুরো বিস্তারিত হিসাব দেখাবে।")
-        for sk in list(st.session_state.trades.keys()):
-            tr, pnl = st.session_state.trades[sk], 0.0
-            det_rows = []
+        for oid in list(st.session_state.trades.keys()):
+            tr = st.session_state.trades[oid]
+            side_k = tr.get("side", "BULLISH")
+            pnl, det_rows = 0.0, []
             for _, p in tr["df"].iterrows():
                 m = odf[odf["strike"] == p["Strike"]].iloc[0]
                 cltp = m["ce_ltp"] if p["Type"] == "CE" else m["pe_ltp"]
                 leg_pnl = (cltp - p["Entry_LTP"]) * p["Lots"] * LOT * (1 if p["Side"] == "BUY" else -1)
                 pnl += leg_pnl
                 det_rows.append({"Leg": p["Leg"], "Strike": int(p["Strike"]), "Side": p["Side"], "Lots": int(p["Lots"]), "Qty": int(p["Lots"]*LOT), "Entry_Price": p["Entry_LTP"], "Live_LTP": cltp, "Leg_P&L (₹)": round(leg_pnl, 2)})
-            mv = (spot - tr["entry_sp"]) if sk == "BULLISH" else (tr["entry_sp"] - spot)
-            st.subheader(f"📌 {sk} Full Order Book | Total Live P&L: ₹{pnl:,.2f}")
+            mv = (spot - tr["entry_sp"]) if side_k == "BULLISH" else (tr["entry_sp"] - spot)
+            st.subheader(f"📌 {oid} ({tr.get('time','')}) | Total Live P&L: ₹{pnl:,.2f}")
             k1, k2, k3, k4 = st.columns(4)
             k1.metric("Entry Spot", f"{tr['entry_sp']}"); k2.metric("Spot Move", f"{mv:+.1f} pts"); k3.metric("50pt Peak", f"{int(tr['peak'])}"); k4.metric("Loss Guard", f"{int(tr['guard'])}")
             st.dataframe(pd.DataFrame(det_rows), use_container_width=True)
             if pnl >= tr["l75"] and not tr["locked"]:
-                tr["locked"] = True; st.success(f"🔒 [{sk}] 75% Credit লক!")
-                if lock_close: dhan_exec(tr["df"], True); st.session_state.trades.pop(sk, None); st.rerun()
+                tr["locked"] = True; st.success(f"🔒 [{oid}] 75% Credit লক!")
+                if lock_close: dhan_exec(tr["df"], True); st.session_state.trades.pop(oid, None); st.rerun()
             st1 = exit3_on and (48.0 <= mv <= 52.0 or abs(spot - tr["peak"]) <= 4.0)
             st2 = exit3_on and (52.0 < mv <= 60.0)
-            st3 = exit3_on and ((sk == "BULLISH" and spot >= tr["guard"]) or (sk == "BEARISH" and spot <= tr["guard"]))
+                st3 = exit3_on and ((side_k == "BULLISH" and spot >= tr["guard"]) or (side_k == "BEARISH" and spot <= tr["guard"]))
             if st1 or st2 or st3:
-                dhan_exec(tr["df"], True); st.session_state.trades.pop(sk, None); st.rerun()
-            sl_active = sl_on and ((sk == "BULLISH" and sl_bull) or (sk == "BEARISH" and sl_bear))
+                dhan_exec(tr["df"], True); st.session_state.trades.pop(oid, None); st.rerun()
+            sl_active = sl_on and ((side_k == "BULLISH" and sl_bull) or (side_k == "BEARISH" and sl_bear))
             if sl_active and pnl <= -abs(max_sl):
-                dhan_exec(tr["df"], True); st.session_state.trades.pop(sk, None); st.rerun()
-            if st.button(f"❌ Close {sk} Now (Instant)", key=f"c_{sk}"):
-                dhan_exec(tr["df"], True); st.session_state.trades.pop(sk, None); st.rerun()
+                dhan_exec(tr["df"], True); st.session_state.trades.pop(oid, None); st.rerun()
+            if st.button(f"❌ Close {oid} Now (Instant)", key=f"c_{oid}"):
+                dhan_exec(tr["df"], True); st.session_state.trades.pop(oid, None); st.rerun()
 
 render_live_terminal()
-    
-     
-    
+                    
