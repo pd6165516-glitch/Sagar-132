@@ -71,7 +71,7 @@ def get_oc(exp_name):
             st.session_state.hist.append((datetime.now().strftime("%H:%M:%S"), spot))
             return spot, vix, exps[0], pd.DataFrame(rows).sort_values("strike"), "Dhan Live"
         except Exception: pass
-         try:
+        try:
         hdr = {"User-Agent": "Mozilla/5.0"}
         u1 = "https://www.google." + "com/finance/quote/NIFTY_50:INDEXNSE"
         u2 = "https://www.google." + "com/finance/quote/INDIAVIX:INDEXNSE"
