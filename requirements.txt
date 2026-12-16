@@ -1,6 +1,8 @@
-streamlit
+ streamlit
 pandas
 requests
 dhanhq
 smartapi-python
 pyotp
+logzero
+websocket-client
