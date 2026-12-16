@@ -14,7 +14,7 @@ table{font-size:10px !important;width:100% !important;} th,td{padding:2px 3px !i
 
 
 st.sidebar.header("📡 Angel One ফ্রি লাইভ ডেটা (₹0)")
- a_key = st.sidebar.text_input("Angel API Key:", value=st.secrets.get("A_KEY", ""), type="password")
+a_key = st.sidebar.text_input("Angel API Key:", value=st.secrets.get("A_KEY", ""), type="password")
 a_cid = st.sidebar.text_input("Angel Client Code:", value=st.secrets.get("A_CID", ""))
 a_pin = st.sidebar.text_input("Angel 4-Digit PIN:", value=st.secrets.get("A_PIN", ""), type="password")
 a_totp = st.sidebar.text_input("Angel TOTP Secret:", value=st.secrets.get("A_TOTP", ""), type="password")
