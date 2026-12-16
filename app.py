@@ -81,7 +81,7 @@ def get_oc(exp_name):
             g2 = requests.get(u2, headers=hdr, timeout=6).text
             m2 = re.search(r'data-last-price="([0-9.,]+)"', g2)
             if m2: vix = round(float(m2.group(1).replace(",", "")), 2)
-         except Exception: pass
+        except Exception: pass
     
      
     if spot <= 0: spot = 25900.60
