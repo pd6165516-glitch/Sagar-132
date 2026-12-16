@@ -221,7 +221,7 @@ def render_live_terminal():
                 if lock_close: dhan_exec(tr["df"], True); st.session_state.trades.pop(oid, None); st.rerun()
             st1 = exit3_on and (48.0 <= mv <= 52.0 or abs(spot - tr["peak"]) <= 4.0)
             st2 = exit3_on and (52.0 < mv <= 60.0)
-                st3 = exit3_on and ((side_k == "BULLISH" and spot >= tr["guard"]) or (side_k == "BEARISH" and spot <= tr["guard"]))
+            st3 = exit3_on and ((side_k == "BULLISH" and spot >= tr["guard"]) or (side_k == "BEARISH" and spot <= tr["guard"]))
             if st1 or st2 or st3:
                 dhan_exec(tr["df"], True); st.session_state.trades.pop(oid, None); st.rerun()
             sl_active = sl_on and ((side_k == "BULLISH" and sl_bull) or (side_k == "BEARISH" and sl_bear))
