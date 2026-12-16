@@ -6,7 +6,7 @@ from dhanhq import dhanhq
 from SmartApi import SmartConnect
 
 st.set_page_config(page_title="NIFTY Angel-Dhan Pro Terminal", layout="wide")
- st.markdown("""<style>
+st.markdown("""<style>
 .block-container{padding-top:0.6rem;padding-left:0.4rem;padding-right:0.4rem;}
 div[data-stale="true"],[data-stale="true"] *{opacity:1 !important;transition:none !important;}
 table{font-size:10px !important;width:100% !important;} th,td{padding:2px 3px !important;text-align:center !important;}
