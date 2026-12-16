@@ -72,15 +72,15 @@ def get_oc(exp_name):
             return spot, vix, exps[0], pd.DataFrame(rows).sort_values("strike"), "Dhan Live"
         except Exception: pass
         try:
-        hdr = {"User-Agent": "Mozilla/5.0"}
-        u1 = "https://www.google." + "com/finance/quote/NIFTY_50:INDEXNSE"
-        u2 = "https://www.google." + "com/finance/quote/INDIAVIX:INDEXNSE"
-        g1 = requests.get(u1, headers=hdr, timeout=6).text
-        m1 = re.search(r'data-last-price="([0-9.,]+)"', g1)
-        if m1: spot = float(m1.group(1).replace(",", ""))
-        g2 = requests.get(u2, headers=hdr, timeout=6).text
-        m2 = re.search(r'data-last-price="([0-9.,]+)"', g2)
-        if m2: vix = round(float(m2.group(1).replace(",", "")), 2)
+            hdr = {"User-Agent": "Mozilla/5.0"}
+            u1 = "https://www.google." + "com/finance/quote/NIFTY_50:INDEXNSE"
+            u2 = "https://www.google." + "com/finance/quote/INDIAVIX:INDEXNSE"
+            g1 = requests.get(u1, headers=hdr, timeout=6).text
+            m1 = re.search(r'data-last-price="([0-9.,]+)"', g1)
+            if m1: spot = float(m1.group(1).replace(",", ""))
+            g2 = requests.get(u2, headers=hdr, timeout=6).text
+            m2 = re.search(r'data-last-price="([0-9.,]+)"', g2)
+            if m2: vix = round(float(m2.group(1).replace(",", "")), 2)
     except Exception: pass
     
      
