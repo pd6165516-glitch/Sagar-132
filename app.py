@@ -148,7 +148,7 @@ def place_pack(sk, pk, rdf):
     cdf["Entry_LTP"], cdf["Entry_IV"] = cdf["Order_Price"], cdf["IV"]; dhan_exec(cdf, False)
     st.session_state.trades[sk] = {"df": cdf, "entry_sp": pk["entry_sp"], "peak": pk["peak"], "be": pk["be"], "guard": pk["guard"], "hp": pk["hp"], "l75": pk["l75"], "locked": False}
     st.success(f"✅ {sk} ({vs}:{3*vs}:{2*vs}) অর্ডার সম্পন্ন!")
-    @st.fragment(run_every=(1 if live_stream else None))
+@st.fragment(run_every=(1 if live_stream else None))
 def render_live_terminal():
     if st.session_state.angel_err: st.warning(f"⚠️ Angel Login: {st.session_state.angel_err}")
     spot, vix, exp_dt, odf, src = get_oc(exp_sel)
