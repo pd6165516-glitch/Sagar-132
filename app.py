@@ -77,7 +77,7 @@ def get_oc(exp_name):
             st.session_state.last_sp = spot
             return spot, vix, exps[0], pd.DataFrame(rows).sort_values("strike"), "Dhan 1s Live"
         except Exception: pass
-    try:
+        try:
         u1 = "https://www.google." + "com/finance/quote/NIFTY_50:INDEXNSE"
         u2 = "https://www.google." + "com/finance/quote/INDIAVIX:INDEXNSE"
         g1 = st.session_state.http.get(u1, timeout=2.5).text
@@ -86,7 +86,7 @@ def get_oc(exp_name):
         g2 = st.session_state.http.get(u2, timeout=2.5).text
         m2 = re.search(r'data-last-price="([0-9.,]+)"', g2)
         if m2: vix = round(float(m2.group(1).replace(",", "")), 2)
-    except Exception: pass
+        except Exception: pass
     if spot <= 0: spot = st.session_state.last_sp
     st.session_state.last_sp, st.session_state.last_vx = spot, vix
     atm, T, rows = round(spot / 50.0) * 50, 6.0 / 365.0, []
