@@ -682,26 +682,4 @@ def render_live_terminal():
             st.html(hdf.to_html(index=False))
 
 render_live_terminal()
-                if sl_on and pnl <= -abs(max_sl):
-                    close_system(oid, spot, pnl, "Hard Stop-Loss 🛑")
-                    st.rerun()
-                if st.button(f"❌ Close {oid} Manually", key=f"cm_{oid}"):
-                    close_system(oid, spot, pnl, "Manual Close 👤")
-                    st.rerun()
-
-    elif nav_tab == nav_opts[3]:
-        if not st.session_state.history_log:
-            st.info("📜 এখনো কোনো ক্লোজড অর্ডার নেই।")
-        else:
-            hdf = pd.DataFrame(st.session_state.history_log)
-            h1, h2, h3 = st.columns(3)
-            h1.metric("মোট ক্লোজড অর্ডার", f"{len(hdf)} টি")
-            h2.metric("সর্বমোট নিট লাভ / লস", f"₹{hdf['Net_P&L (₹)'].sum():,.2f}")
-            if h3.button("🗑️ হিস্ট্রি মুছুন"):
-                st.session_state.history_log = []
-                if os.path.exists(HIST_FILE):
-                    os.remove(HIST_FILE)
-                st.rerun()
-            st.html(hdf.to_html(index=False))
-
-render_live_terminal()
+                 
