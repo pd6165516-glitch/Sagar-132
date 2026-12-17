@@ -128,7 +128,8 @@ def get_angel():
 @st.cache_data(ttl=3600)
 def load_angel_nfo():
     try:
-        url = "https://angelbroking.com"
+    url = "https://margincalculator." + "https://angelbroking.com"
+            
         r = requests.get(url, timeout=15).json()
         df_m = pd.DataFrame(r)
         return df_m[(df_m["exch_seg"] == "NFO") & (df_m["name"] == "NIFTY") & (df_m["instrumenttype"] == "OPTIDX")]
