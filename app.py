@@ -321,7 +321,7 @@ def place_scalp(strike, otype, ltp, lots_n, side_dir="BUY", tag=""):
     })
 
 def build_renko(prices, box_size):
-    if len(prices) < 2: return pd.DataFrame({"Box":, "Open": [prices[0]], "Close": [prices[0]]})
+    if len(prices) < 2: return pd.DataFrame({"Box":1, "Open": [prices[0]], "Close": [prices[0]]})
     bricks, last_c = [], prices[0]
     for p in prices[1:]:
         diff = p - last_c
