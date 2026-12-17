@@ -246,7 +246,7 @@ def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
             "pe_d": pd_v, "pe_t": pt, "pe_v": pv, "pe_g": pg, "pe_iv": piv, "pe_ltp": pl, "pe_vol": p_d.get("vol", 0), "pe_oi": p_d.get("oi", 0)
         })
     return spot, vix, pd.DataFrame(rows), src
-     def pick_real_delta_strike(df_exp, lvl, opt):
+def pick_real_delta_strike(df_exp, lvl, opt):
     best_k, best_diff = (lvl - 100 if opt == "CE" else lvl + 100), 99.0
     col_d = "ce_d" if opt == "CE" else "pe_d"
     col_ltp = "ce_ltp" if opt == "CE" else "pe_ltp"
