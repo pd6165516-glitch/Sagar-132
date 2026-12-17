@@ -329,7 +329,7 @@ def build_renko(prices, box_size):
             step = box_size if diff > 0 else -box_size
             bricks.append({"Box": len(bricks)+1, "Open": last_c, "Close": last_c + step})
             last_c += step; diff = p - last_c
-    return pd.DataFrame(bricks) if bricks else pd.DataFrame({"Box":, "Open": [prices[0]], "Close": [prices[-1]]})
+    return pd.DataFrame(bricks) if bricks else pd.DataFrame({"Box":1, "Open": [prices[0]], "Close": [prices[-1]]})
 @st.fragment(run_every=(1 if live_stream else None))
 def render_live_terminal():
     if st.session_state.angel_err: st.warning(f"⚠️ Angel Login: {st.session_state.angel_err}")
