@@ -128,7 +128,8 @@ def get_angel():
 @st.cache_data(ttl=3600)
 def load_angel_nfo():
     try:
-    url = "https://margincalculator." + "https://angelbroking.com"
+    url = "https://margincalculator." + "angelbroking.com" + "/OpenAPI_File/files/OpenAPIScripMaster.json"
+        
             
         r = requests.get(url, timeout=15).json()
         df_m = pd.DataFrame(r)
