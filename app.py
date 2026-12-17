@@ -235,7 +235,7 @@ def build_all_systems(spot, vix, df_oc):
         ("PE Buy 3L (Next Wk)", exp_nxt, "PE", pe_b12, "BUY", 3, T_nxt, iv_nxt), ("PE Buy 1L (Monthly)", exp_mon, "PE", pe_b12, "BUY", 1, T_mon, iv_mon),
         ("PE Sell 1L (Curr Wk)", exp_cur, "PE", lvl100-100, "SELL", 1, T_cur, iv_cur), ("PE Sell 1L (Monthly)", exp_mon, "PE", lvl100-150, "SELL", 1, T_mon, iv_mon),
     ], 150.0, 250.0)
-                ce_bm = pick_delta_strike(spot, lvl100, T_mon, iv_mon, "CE", buy_d_min, buy_d_max)
+    ce_bm = pick_delta_strike(spot, lvl100, T_mon, iv_mon, "CE", buy_d_min, buy_d_max)
     pe_bm = pick_delta_strike(spot, lvl100, T_mon, iv_mon, "PE", buy_d_min, buy_d_max)
     systems["4. 6-Lot Monthly-Curr"] = make_pack("6LOT-MC", "💎 4. 6-Lot Monthly-Current Zero-Delta (2 Monthly Buy @ 0.58-0.65D + 1 Curr OTM Sell @ 0.43D)", spot, vix, [
         ("CE Buy 2L (Monthly)", exp_mon, "CE", ce_bm, "BUY", 2, T_mon, iv_mon), ("PE Buy 2L (Monthly)", exp_mon, "PE", pe_bm, "BUY", 2, T_mon, iv_mon),
