@@ -473,7 +473,7 @@ def render_live_terminal():
         cdf["EMA20"] = cdf["Close"].ewm(span=20, adjust=False).mean()
         cdf["SMA20"] = cdf["Close"].rolling(20, min_periods=1).mean()
         cdf["VWAP"] = (cdf["Close"] * cdf["Vol"]).cumsum() / cdf["Vol"].cumsum()
-                cdf["TR"] = np.maximum(cdf["High"] - cdf["Low"], np.maximum(abs(cdf["High"] - cdf["Close"].shift(1).fillna(cdf["Open"])), abs(cdf["Low"] - cdf["Close"].shift(1).fillna(cdf["Open"]))))
+        cdf["TR"] = np.maximum(cdf["High"] - cdf["Low"], np.maximum(abs(cdf["High"] - cdf["Close"].shift(1).fillna(cdf["Open"])), abs(cdf["Low"] - cdf["Close"].shift(1).fillna(cdf["Open"]))))
         cdf["ATR14"] = cdf["TR"].rolling(14, min_periods=1).mean()
 
         last_c_high = round(float(cdf["High"].iloc[-2]) + 0.25, 2) if len(cdf) >= 2 else round(ch_ltp + 1.0, 2)
