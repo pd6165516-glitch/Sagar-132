@@ -411,7 +411,7 @@ def place_scalp(strike, otype, ltp, lots_n, side_dir="BUY", tag=""):
     })
     save_all_state()
 
- @st.fragment(run_every=(4 if (live_stream and 9 <= datetime.now().hour <= 15) else None))
+@st.fragment(run_every=(4 if (live_stream and 9 <= datetime.now().hour <= 15) else None))
 
 def render_live_terminal():
     import time
