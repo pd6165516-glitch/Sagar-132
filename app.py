@@ -63,7 +63,7 @@ for k, v in [
     if k not in st.session_state:
         st.session_state[k] = v
 load_all_state()
-     st.sidebar.header("📡 Angel One & Dhan লাইভ API")
+st.sidebar.header("📡 Angel One & Dhan লাইভ API")
 a_key = st.sidebar.text_input("Angel API Key:", value=st.secrets.get("A_KEY", ""), type="password")
 a_cid = st.sidebar.text_input("Angel Client Code:", value=st.secrets.get("A_CID", ""))
 a_pin = st.sidebar.text_input("Angel 4-Digit PIN:", value=st.secrets.get("A_PIN", ""), type="password")
@@ -251,7 +251,7 @@ def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
         })
     return spot, vix, pd.DataFrame(rows), src
 
-            def pick_real_delta_strike(df_exp, lvl, opt):
+def pick_real_delta_strike(df_exp, lvl, opt):
     best_k, best_diff = (lvl - 100 if opt == "CE" else lvl + 100), 99.0
     col_d = "ce_d" if opt == "CE" else "pe_d"
     col_ltp = "ce_ltp" if opt == "CE" else "pe_ltp"
