@@ -414,7 +414,7 @@ def place_scalp(strike, otype, ltp, lots_n, side_dir="BUY", tag=""):
 @st.fragment(run_every=(2 if live_stream else None))
 def render_live_terminal():
          import time
-    spot, vix, odf_cur, src = fetch_real_oc_snapshot(exp_cur, a_key, a_cid, a_pin, a_totp, cid, tok)
+         spot, vix, odf_cur, src = fetch_real_oc_snapshot(exp_cur, a_key, a_cid, a_pin, a_totp, cid, tok)
     time.sleep(1.1)
     _, _, odf_nxt, _ = fetch_real_oc_snapshot(exp_nxt, a_key, a_cid, a_pin, a_totp, cid, tok)
     odf_mon = odf_nxt if exp_mon == exp_nxt else fetch_real_oc_snapshot(exp_mon, a_key, a_cid, a_pin, a_totp, cid, tok)[2]
