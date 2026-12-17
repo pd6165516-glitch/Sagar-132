@@ -2,12 +2,12 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
-import math, pyotp, os, json, requests
+import math, pyotp, os, json, requests, time
 from datetime import datetime
 from dhanhq import dhanhq
 from SmartApi import SmartConnect
 
-st.set_page_config(page_title="NIFTY 100% Real-Market Terminal", layout="wide")
+st.set_page_config(page_title="NIFTY 100% Real-Exchange Terminal", layout="wide")
 st.markdown("""<style>
 .block-container{padding-top:0.5rem;padding-left:0.4rem;padding-right:0.4rem;}
 div[data-stale="true"],[data-stale="true"] *{opacity:1 !important;transition:none !important;}
@@ -63,7 +63,7 @@ for k, v in [
     if k not in st.session_state:
         st.session_state[k] = v
 load_all_state()
-st.sidebar.header("📡 Angel One & Dhan আসল লাইভ API")
+     st.sidebar.header("📡 Angel One & Dhan লাইভ API")
 a_key = st.sidebar.text_input("Angel API Key:", value=st.secrets.get("A_KEY", ""), type="password")
 a_cid = st.sidebar.text_input("Angel Client Code:", value=st.secrets.get("A_CID", ""))
 a_pin = st.sidebar.text_input("Angel 4-Digit PIN:", value=st.secrets.get("A_PIN", ""), type="password")
@@ -72,15 +72,13 @@ cid = st.sidebar.text_input("Dhan Client ID:", value=st.secrets.get("D_CID", "")
 tok = st.sidebar.text_input("Dhan Access Token:", value=st.secrets.get("D_TOK", ""), type="password")
 
 st.sidebar.header("⚙️ ট্রেডিং ও এক্সিট কন্ট্রোল")
-mode = st.sidebar.radio("মোড:", ["🟢 Sensibull Paper Demo (Real Price)", "🔴 Dhan LIVE Trade"])
-live_stream = st.sidebar.toggle("📡 Real Market Tick (2s)", True)
+mode = st.sidebar.radio("মোড:", ["🟢 Paper Demo (100% Real Price)", "🔴 Dhan LIVE Trade"])
+live_stream = st.sidebar.toggle("📡 Real Market Tick (4s)", True)
 spot_tol = st.sidebar.number_input("50/100 লেভেল দূরত্ব (pts):", 1.0, 45.0, 10.0, 1.0)
 max_lvl_fills = st.sidebar.number_input("ওই স্পট লেভেলে কয়বার অর্ডার:", 1, 10, 1, 1)
 max_open_tot = st.sidebar.number_input("সর্বোচ্চ খোলা অর্ডার:", 1, 50, 10, 1)
 mult = st.sidebar.number_input("গুণিতক (1=Base, 10=10x):", 1, 25, 1, 1)
 avail_ratio_cap = st.sidebar.number_input("লিকুইডিটি রেশিও ক্যাপ:", 1, 25, 10, 1)
-
-st.sidebar.subheader("🛑 Stop-Loss, Target ও LTP Buffer")
 sl_on = st.sidebar.toggle("Hard Stop-Loss চালু", True)
 max_sl = st.sidebar.number_input("Max Stop-Loss প্রতি ট্রেড (₹):", 500, 50000, 3500, 500, disabled=not sl_on)
 unlim_tgt = st.sidebar.number_input("12-Lot / 6-Lot Profit Target (₹):", 1000, 200000, 10000, 1000)
@@ -88,8 +86,6 @@ exit_peak_on = st.sidebar.toggle("Peak + Guard Auto-Exit", True)
 buf_on = st.sidebar.toggle("Auto LTP Buffer", True)
 b_buf = st.sidebar.number_input("Buy Buffer (+):", 0.0, 15.0, 0.50, 0.05, disabled=not buf_on)
 s_buf = st.sidebar.number_input("Sell Buffer (-):", 0.0, 15.0, 0.50, 0.05, disabled=not buf_on)
-
-st.sidebar.subheader("⚡ Scalper (₹1 SL -> ₹3 Lock -> ₹5 Close)")
 sc_sl = st.sidebar.number_input("Scalp SL (₹1.00):", 0.5, 25.0, 1.0, 0.5)
 sc_c2c = st.sidebar.number_input("Cost-to-Cost (+₹):", 0.25, 10.0, 0.5, 0.25)
 sc_lock = st.sidebar.number_input("Profit Lock (+₹3.00):", 1.0, 50.0, 3.0, 0.5)
@@ -107,6 +103,7 @@ with c_t3:
     exp_nxt = st.selectbox("📅 Next Wk Buy:", ["05 Jan 2027", "29 Dec 2026"], index=(0 if is_last_wk else 1))
 with c_t4:
     exp_mon = st.selectbox("📅 Monthly:", ["29 Dec 2026", "28 Jan 2027"], index=(1 if is_last_wk else 0))
+
 def get_angel():
     if not (a_key and a_cid and a_pin and a_totp):
         return None
@@ -125,18 +122,24 @@ def get_angel():
         st.session_state.angel_err = str(e)
     return None
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=86400)
 def load_angel_nfo():
+    cache_csv = "angel_nifty_nfo.csv"
+    if os.path.exists(cache_csv):
+        try:
+            return pd.read_csv(cache_csv)
+        except Exception:
+            pass
     try:
-        url = "https://margincalculator." + "angelbroking.com" + "/OpenAPI_File/files/OpenAPIScripMaster.json"
-        
-            
-        r = requests.get(url, timeout=15).json()
+        u = "https://margincalculator." + "angelbroking.com" + "/OpenAPI_File/files/OpenAPIScripMaster.json"
+        r = requests.get(u, timeout=8).json()
         df_m = pd.DataFrame(r)
-        return df_m[(df_m["exch_seg"] == "NFO") & (df_m["name"] == "NIFTY") & (df_m["instrumenttype"] == "OPTIDX")]
+        sub_m = df_m[(df_m["exch_seg"] == "NFO") & (df_m["name"] == "NIFTY") & (df_m["instrumenttype"] == "OPTIDX")]
+        if not sub_m.empty:
+            sub_m.to_csv(cache_csv, index=False)
+        return sub_m
     except Exception:
         return pd.DataFrame()
-
 def calc_greeks_from_real_ltp(F, K, T, ltp, opt):
     if ltp <= 0.5 or T <= 0 or F <= 0:
         return (0.5 if opt == "CE" else -0.5), 0.0, -5.0, 0.0, 15.0
@@ -163,9 +166,9 @@ def calc_greeks_from_real_ltp(F, K, T, ltp, opt):
     veg = (F * disc * pdf * sqT) / 100.0
     return round(d, 3), round(gam, 4), round(tht, 1), round(veg, 1), round(iv, 2)
 
-@st.cache_data(ttl=2)
+@st.cache_data(ttl=3)
 def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
-    spot, vix, src = 0.0, 0.0, "DISCONNECTED"
+    spot, vix, src = 0.0, 0.0, "FEED_OFFLINE"
     ang = get_angel()
     if ang is not None:
         try:
@@ -175,9 +178,8 @@ def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
                     spot = float(item["ltp"])
                 elif str(item.get("symbolToken")) == "99926017":
                     vix = round(float(item["ltp"]), 2)
-        except Exception as e:
-            st.session_state.angel_obj = None
-            st.session_state.angel_err = str(e)
+        except Exception:
+            pass
 
     if spot <= 0 and d_c and d_t:
         try:
@@ -188,7 +190,7 @@ def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
             pass
 
     if spot <= 0:
-        return 0.0, 0.0, pd.DataFrame(), "DISCONNECTED"
+        return 0.0, 0.0, pd.DataFrame(), "FEED_OFFLINE"
 
     atm = round(spot / 50.0) * 50
     strikes = list(range(atm - 550, atm + 600, 50))
@@ -216,11 +218,11 @@ def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
             mdf = load_angel_nfo()
             if not mdf.empty:
                 d_str, m_str = exp_name.split()[0], exp_name.split()[1].upper()
-                sub = mdf[mdf["expiry"].str.upper().str.contains(d_str) & mdf["expiry"].str.upper().str.contains(m_str)]
+                sub = mdf[mdf["expiry"].astype(str).str.upper().str.contains(d_str) & mdf["expiry"].astype(str).str.upper().str.contains(m_str)]
                 t_map = {}
                 for sp in strikes:
                     for ot_k in ["CE", "PE"]:
-                        mr = sub[(sub["strike"].astype(float) == float(sp * 100)) & (sub["symbol"].str.endswith(ot_k))]
+                        mr = sub[(sub["strike"].astype(float) == float(sp * 100)) & (sub["symbol"].astype(str).str.endswith(ot_k))]
                         if not mr.empty:
                             t_map[str(mr.iloc[0]["token"])] = (sp, ot_k)
                 if t_map:
@@ -235,7 +237,7 @@ def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
             pass
 
     if not live_oc:
-        return spot, vix, pd.DataFrame(), "NO_REAL_OC"
+        return spot, vix, pd.DataFrame(), "NO_REAL_OC_FEED"
 
     T, rows = 6.0 / 365.0, []
     for sp in strikes:
@@ -248,7 +250,8 @@ def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
             "pe_d": pd_v, "pe_t": pt, "pe_v": pv, "pe_g": pg, "pe_iv": piv, "pe_ltp": pl, "pe_vol": p_d.get("vol", 0), "pe_oi": p_d.get("oi", 0)
         })
     return spot, vix, pd.DataFrame(rows), src
-def pick_real_delta_strike(df_exp, lvl, opt):
+
+            def pick_real_delta_strike(df_exp, lvl, opt):
     best_k, best_diff = (lvl - 100 if opt == "CE" else lvl + 100), 99.0
     col_d = "ce_d" if opt == "CE" else "pe_d"
     col_ltp = "ce_ltp" if opt == "CE" else "pe_ltp"
@@ -258,6 +261,28 @@ def pick_real_delta_strike(df_exp, lvl, opt):
             if 0.58 <= d_abs <= 0.65 and abs(d_abs - 0.615) < best_diff:
                 best_k, best_diff = int(r["strike"]), abs(d_abs - 0.615)
     return best_k
+
+def enrich_leg_preview(df, pk_pts, gd_pts, is_unlimited):
+    cr_list, pk_list, gd_list = [], [], []
+    eff_m = min(int(mult), int(avail_ratio_cap))
+    mv_pk = 150.0 if is_unlimited else abs(pk_pts)
+    mv_gd = abs(gd_pts)
+    for _, r in df.iterrows():
+        sgn = -1 if r["Side"] == "BUY" else 1
+        cr_val = round(sgn * r["Order_Price"] * r["Lots"] * LOT, 0)
+        d_abs = abs(float(r["Delta"]))
+        pk_est = round((-sgn) * d_abs * mv_pk * r["Lots"] * LOT * 0.55, 0)
+        gd_est = round((-sgn) * d_abs * mv_gd * r["Lots"] * LOT * 0.35, 0)
+        cr_list.append(cr_val)
+        pk_list.append(pk_est)
+        gd_list.append(gd_est)
+    df["Credit/Debit (₹)"] = cr_list
+    df["Peak_Leg_P&L (₹)"] = pk_list
+    df["Guard_Leg_P&L (₹)"] = gd_list
+    tot_cr = round(sum(cr_list), 0)
+    tot_pk = round(unlim_tgt if is_unlimited else max(sum(pk_list), 50.0 * LOT * eff_m), 0)
+    tot_gd = round(-abs(max_sl) if sl_on else sum(gd_list), 0)
+    return df, tot_cr, tot_pk, tot_gd
 
 def make_real_pack(sys_id, title, spot, vix, base_specs, pk_pts, gd_pts, is_unlimited, oc_full):
     eff_m = min(int(mult), int(avail_ratio_cap))
@@ -279,6 +304,7 @@ def make_real_pack(sys_id, title, spot, vix, base_specs, pk_pts, gd_pts, is_unli
             "LTP": ltp, "Order_Price": op
         })
     df = pd.DataFrame(rows)
+    df, net_cr_rs, est_pk_rs, est_gd_rs = enrich_leg_preview(df, pk_pts, gd_pts, is_unlimited)
     net_d = round((df["Delta"] * df["Lots"]).sum(), 3)
     net_t = round((df["Theta"] * df["Lots"]).sum(), 1)
     alerts = []
@@ -294,7 +320,8 @@ def make_real_pack(sys_id, title, spot, vix, base_specs, pk_pts, gd_pts, is_unli
         "sys": sys_id, "title": title, "df": df, "eff_m": eff_m, "req_m": int(mult),
         "entry_sp": spot, "up_pk": spot + pk_pts, "dn_pk": spot - pk_pts,
         "up_guard": spot + gd_pts, "dn_guard": spot - gd_pts,
-        "is_unlimited": is_unlimited, "net_d": net_d, "net_t": net_t, "alerts": alerts
+        "is_unlimited": is_unlimited, "net_d": net_d, "net_t": net_t,
+        "net_cr_rs": net_cr_rs, "est_pk_rs": est_pk_rs, "est_gd_rs": est_gd_rs, "alerts": alerts
     }
 
 def build_all_systems(spot, vix, df_cur, df_nxt, df_mon):
@@ -325,14 +352,16 @@ def build_all_systems(spot, vix, df_cur, df_nxt, df_mon):
         hp_pts = nc_pts + 100.0
         be = (s2 + hp_pts) if side == "BULLISH" else (s2 - hp_pts)
         guard = (be - 12.0) if side == "BULLISH" else (be + 12.0)
+        df, net_cr_rs, est_pk_rs, est_gd_rs = enrich_leg_preview(df, 50.0, abs(guard - spot), False)
+        est_pk_rs = round(hp_pts * LOT * eff_m, 0)
         al = []
         if nc_pts < 25.0:
-            al.append(f"Credit ({nc_pts:.1f}) < 25")
+            al.append(f"Credit ({nc_pts:.1f}p) < 25p")
         if vix > 19.0:
             al.append("VIX > 19.0")
         if st.session_state.news:
             al.append("News Alert")
-        systems[f"{idx_n}. Butterfly {side}"] = {"sys": f"BF-{side}", "title": f"🦋 {idx_n}. 1:3:2 Butterfly {side} (50pt Peak: {int(s2)} | Guard: {int(guard)})", "df": df, "eff_m": eff_m, "req_m": int(mult), "entry_sp": spot, "peak_sp": s2, "guard_sp": guard, "is_unlimited": False, "net_d": net_d, "net_t": net_t, "alerts": al}
+        systems[f"{idx_n}. Butterfly {side}"] = {"sys": f"BF-{side}", "title": f"🦋 {idx_n}. 1:3:2 Butterfly {side} (50pt Peak: {int(s2)} | Guard: {int(guard)})", "df": df, "eff_m": eff_m, "req_m": int(mult), "entry_sp": spot, "peak_sp": s2, "guard_sp": guard, "is_unlimited": False, "net_d": net_d, "net_t": net_t, "net_cr_rs": net_cr_rs, "est_pk_rs": est_pk_rs, "est_gd_rs": est_gd_rs, "alerts": al}
 
     ce_b12, pe_b12 = pick_real_delta_strike(df_nxt, lvl100, "CE"), pick_real_delta_strike(df_nxt, lvl100, "PE")
     systems["3. 12-Lot Zero-Delta"] = make_real_pack("12LOT-ZD", "⚖️ 3. 12-Lot Zero-Delta (Unlimited Profit)", spot, vix, [
@@ -369,6 +398,8 @@ def build_all_systems(spot, vix, df_cur, df_nxt, df_mon):
         ("CE Sell 2L (OTM)", exp_cur, "CE", lvl100+150, "SELL", 2), ("PE Sell 2L (OTM)", exp_cur, "PE", lvl100-150, "SELL", 2),
     ], 150.0, 230.0, False, oc_full)
     return systems, oc_full
+
+
 def deploy_system(pkg, tag=""):
     if len(st.session_state.trades) >= max_open_tot:
         return
@@ -385,7 +416,9 @@ def deploy_system(pkg, tag=""):
         "peak_sp": pkg.get("peak_sp", 0), "guard_sp": pkg.get("guard_sp", 0),
         "up_pk": pkg.get("up_pk", pkg["entry_sp"]+100), "dn_pk": pkg.get("dn_pk", pkg["entry_sp"]-100),
         "up_guard": pkg.get("up_guard", pkg["entry_sp"]+205), "dn_guard": pkg.get("dn_guard", pkg["entry_sp"]-205),
-        "is_unlimited": pkg.get("is_unlimited", False), "open_time": datetime.now().strftime("%H:%M:%S")
+        "is_unlimited": pkg.get("is_unlimited", False), "net_cr_rs": pkg.get("net_cr_rs", 0.0),
+        "est_pk_rs": pkg.get("est_pk_rs", 0.0), "est_gd_rs": pkg.get("est_gd_rs", 0.0),
+        "open_time": datetime.now().strftime("%H:%M:%S")
     }
     save_all_state()
 
@@ -396,7 +429,7 @@ def close_system(oid, spot_now, final_pnl, reason):
             "Order_ID": oid, "System": tr["sys"], "Open_Time": tr["open_time"],
             "Close_Time": datetime.now().strftime("%H:%M:%S"), "Entry_Spot": round(tr["entry_sp"], 2),
             "Exit_Spot": round(spot_now, 2), "Move": f"{spot_now - tr['entry_sp']:+.1f}p",
-            "Total_Lots": int(tr["df"]["Lots"].sum()), "Exit_Reason": reason, "Net_P&L (₹)": round(final_pnl, 2)
+            "Net_Credit (₹)": tr.get("net_cr_rs", 0.0), "Exit_Reason": reason, "Net_P&L (₹)": round(final_pnl, 2)
         })
         save_all_state()
 
@@ -412,18 +445,17 @@ def place_scalp(strike, otype, ltp, lots_n, side_dir="BUY", tag=""):
     save_all_state()
 
 @st.fragment(run_every=(4 if (live_stream and 9 <= datetime.now().hour <= 15) else None))
-
 def render_live_terminal():
-    import time
     spot, vix, odf_cur, src = fetch_real_oc_snapshot(exp_cur, a_key, a_cid, a_pin, a_totp, cid, tok)
     time.sleep(1.1)
     _, _, odf_nxt, _ = fetch_real_oc_snapshot(exp_nxt, a_key, a_cid, a_pin, a_totp, cid, tok)
     odf_mon = odf_nxt if exp_mon == exp_nxt else fetch_real_oc_snapshot(exp_mon, a_key, a_cid, a_pin, a_totp, cid, tok)[2]
 
-
-
     if spot <= 0 or odf_cur.empty or odf_nxt.empty or odf_mon.empty:
-        st.error(f"⚠️ **100% Real Exchange Data পাওয়া যাচ্ছে না ({src})!** বামপাশের সাইডবারে Angel One অথবা Dhan API Key দিন। কোনো ফেক/বানানো দাম দেখানো হচ্ছে না।")
+        st.warning(f"⏸️ **Real Exchange Feed Offline ({src})** — এখন মার্কেট বন্ধ (`৯:১৫ AM – ৩:৩০ PM` আসল লাইভ এক্সচেঞ্জ ডেটা চলবে)। কোনো বানানো দাম দেখানো হচ্ছে না।")
+        if st.session_state.history_log:
+            st.subheader("📜 আপনার সংরক্ষিত Order History")
+            st.html(pd.DataFrame(st.session_state.history_log).to_html(index=False))
         return
 
     atm, lvl100 = round(spot / 50) * 50, round(spot / 100) * 100
@@ -452,10 +484,10 @@ def render_live_terminal():
             rsn = f"+₹{sc_close} Target Auto-Close 🎯" if hit_tgt else {2: f"+₹{sc_lock} Profit Lock 🔒", 1: "Cost-to-Cost Exit 🛡️", 0: f"SL Hit (-₹{sc_sl}) 🛑"}[so["lock_stage"]]
             qty = so["lots"] * LOT
             net_p = gain * qty - ((so["entry"] + lp) * qty * 0.0011 + 40.0)
-            st.session_state.history_log.insert(0, {"Order_ID": so["id"], "System": "SCALPER", "Open_Time": so["time"], "Close_Time": now_str, "Entry_Spot": so["entry"], "Exit_Spot": lp, "Move": f"{gain:+.2f}p", "Lots": so["lots"], "Exit_Reason": rsn, "Net_P&L (₹)": round(net_p, 2)})
+            st.session_state.history_log.insert(0, {"Order_ID": so["id"], "System": "SCALPER", "Open_Time": so["time"], "Close_Time": now_str, "Entry_Spot": so["entry"], "Exit_Spot": lp, "Move": f"{gain:+.2f}p", "Net_Credit (₹)": 0.0, "Exit_Reason": rsn, "Net_P&L (₹)": round(net_p, 2)})
             st.session_state.scalp_orders.pop(idx)
             save_all_state()
-            m1, m2, m3, m4, m5 = st.columns(5)
+        m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric(f"📈 NIFTY 50 ({src})", f"{spot:,.2f}")
     m2.metric("🔮 Synth Fut", f"{syn_fut:,.2f}", f"{syn_fut-spot:+.2f}")
     m3.metric("📊 India VIX", f"{vix:.2f}")
@@ -498,6 +530,11 @@ def render_live_terminal():
         for s_key in active_sys_list:
             pkg = all_sys[s_key]
             st.markdown(f"### {pkg['title']}")
+            p1, p2, p3 = st.columns(3)
+            p1.metric("💰 Net Credit / Debit", f"₹{pkg['net_cr_rs']:,.0f}")
+            p2.metric("🎯 Est. Peak Profit", f"₹{pkg['est_pk_rs']:,.0f}")
+            p3.metric("🛡️ Est. Guard P&L", f"₹{pkg['est_gd_rs']:,.0f}")
+
             sc1, sc2, sc3 = st.columns([2, 1, 1])
             with sc1:
                 if len(pkg["alerts"]) == 0:
@@ -515,56 +552,76 @@ def render_live_terminal():
                 st.session_state.lvl_fills[lvl_key] = fills_done + 1
                 deploy_system(pkg, " [AUTO]")
                 st.rerun()
-            st.html(pkg["df"][["Leg", "Expiry", "Strike", "Side", "Lots", "Delta", "Theta", "IV", "LTP", "Order_Price"]].to_html(index=False))
+            show_cols = ["Leg", "Expiry", "Strike", "Side", "Lots", "Delta", "IV", "LTP", "Order_Price", "Credit/Debit (₹)", "Peak_Leg_P&L (₹)", "Guard_Leg_P&L (₹)"]
+            st.html(pkg["df"][show_cols].to_html(index=False))
 
-    elif nav_tab == nav_opts[1]:
-        ch_strike = st.session_state.sel_chart_strike or atm
-        ch_opt = st.session_state.sel_chart_opt
-        ch_row = odf_cur[odf_cur["strike"] == ch_strike].iloc[0]
-        ch_ltp = ch_row["ce_ltp"] if ch_opt == "CE" else ch_row["pe_ltp"]
-        tkey = f"{ch_strike}_{ch_opt}"
-        st.session_state.opt_ticks.setdefault(tkey, []).append((now_str, ch_ltp))
-        st.session_state.opt_ticks[tkey] = st.session_state.opt_ticks[tkey][-120:]
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric(f"📈 NIFTY 50 ({src})", f"{spot:,.2f}")
+    m2.metric("🔮 Synth Fut", f"{syn_fut:,.2f}", f"{syn_fut-spot:+.2f}")
+    m3.metric("📊 India VIX", f"{vix:.2f}")
+    m4.metric("🎯 Dist (50/100)", f"{dist50:.1f} / {dist100:.1f}p")
+    m5.metric("🔵 ATM / 100-Lvl", f"{atm} / {lvl100}")
 
-        top1, top2, top3, top4 = st.columns([2, 1, 1, 1])
-        chart_target = top1.selectbox("📌 চার্ট:", [f"Option: NIFTY {ch_strike} {ch_opt} (₹{ch_ltp})", f"Main Index: NIFTY 50 ({spot:,.2f})"])
-        sc_lots_ch = top4.number_input("Lots:", 1, 50, 20, 1, key="ch_lots")
-        if top2.button(f"🔴 SELL @ ₹{ch_ltp}", use_container_width=True):
-            place_scalp(ch_strike, ch_opt, ch_ltp, sc_lots_ch, "SELL", " [CHART]")
-            st.rerun()
-        if top3.button(f"🟢 BUY @ ₹{ch_ltp}", use_container_width=True):
-            place_scalp(ch_strike, ch_opt, ch_ltp, sc_lots_ch, "BUY", " [CHART]")
-            st.rerun()
+    all_sys, oc_full = build_all_systems(spot, vix, odf_cur, odf_nxt, odf_mon)
+    tot_open = len(st.session_state.trades) + len(st.session_state.scalp_orders)
 
-        is_main = ("Main Index" in chart_target)
-        live_pts = [p for _, p in (st.session_state.hist if is_main else st.session_state.opt_ticks[tkey])]
-        if len(live_pts) < 2:
-            live_pts = [live_pts[0], live_pts[0]]
-        ohlc = [{"Idx": i, "Open": live_pts[i-1], "High": max(live_pts[i-1], live_pts[i]), "Low": min(live_pts[i-1], live_pts[i]), "Close": live_pts[i]} for i in range(1, len(live_pts))]
-        cdf = pd.DataFrame(ohlc)
-        cdf["EMA20"] = cdf["Close"].ewm(span=20, adjust=False).mean()
-        fig = go.Figure()
-        fig.add_trace(go.Candlestick(x=cdf["Idx"], open=cdf["Open"], high=cdf["High"], low=cdf["Low"], close=cdf["Close"], increasing_line_color="#16A34A", decreasing_line_color="#DC2626", name="Real Price"))
-        fig.add_trace(go.Scatter(x=cdf["Idx"], y=cdf["EMA20"], line=dict(color="#2563EB", width=1.6), name="20 EMA"))
-        fig.update_layout(template="plotly_white", height=400, margin=dict(l=10, r=10, t=30, b=10), xaxis_rangeslider_visible=False, dragmode="drawline", title=f"{chart_target} (100% Real Ticks)")
-        st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": True, "modeBarButtonsToAdd": ["drawline", "drawopenpath", "eraseshape"]})
+    nav_opts = [
+        "🧩 Option Chain & Serial Builder",
+        "📈 Dhan Pro Chart & Scalper",
+        f"📋 Active Orders ({tot_open} Saved Open)",
+        f"📜 Order History ({len(st.session_state.history_log)} Saved Closed)"
+    ]
+    nav_tab = st.radio("Navigation:", nav_opts, horizontal=True, label_visibility="collapsed")
 
-    elif nav_tab == nav_opts[2]:
-        if tot_open == 0:
-            st.info("📭 এখন কোনো খোলা অর্ডার নেই।")
-        for idx in range(len(st.session_state.scalp_orders) - 1, -1, -1):
-            so = st.session_state.scalp_orders[idx]
-            mr = odf_cur[odf_cur["strike"] == so["strike"]]
-            lp = (mr.iloc[0]["ce_ltp"] if so["type"] == "CE" else mr.iloc[0]["pe_ltp"]) if len(mr) > 0 else so["entry"]
-            gain = (lp - so["entry"]) if so["dir"] == "BUY" else (so["entry"] - lp)
-            net_p = round(gain * so["lots"] * LOT - ((so["entry"] + lp) * so["lots"] * LOT * 0.0011 + 40.0), 2)
-            with st.container(border=True):
-                st.subheader(f"⚡ {so['id']} | Entry: ₹{so['entry']} ➔ Live: ₹{lp} | Net P&L: ₹{net_p:,.2f}")
-                if st.button(f"❌ Close {so['id']}", key=f"cs_{idx}"):
-                    st.session_state.history_log.insert(0, {"Order_ID": so["id"], "System": "SCALPER", "Open_Time": so["time"], "Close_Time": now_str, "Entry_Spot": so["entry"], "Exit_Spot": lp, "Move": f"{gain:+.2f}p", "Lots": so["lots"], "Exit_Reason": "Manual Close 👤", "Net_P&L (₹)": net_p})
-                    st.session_state.scalp_orders.pop(idx)
-                    save_all_state()
-                    st.rerun()
+    if nav_tab == nav_opts[0]:
+        oc_exp_sel = st.radio("Option Chain Expiry:", [exp_cur, exp_nxt], horizontal=True)
+        odf = odf_cur if oc_exp_sel == exp_cur else odf_nxt
+        oc_view = pd.DataFrame({
+            "C.Gam": odf["ce_g"], "C.Veg": odf["ce_v"], "C.Tht": odf["ce_t"], "C.Del": odf["ce_d"], "C.IV": odf["ce_iv"], "C.Vol": (odf["ce_vol"]//1000).astype(str)+"k", "C.OI": (odf["ce_oi"]//1000).astype(str)+"k", "C.LTP": odf["ce_ltp"],
+            "STRIKE": odf["strike"],
+            "P.LTP": odf["pe_ltp"], "P.OI": (odf["pe_oi"]//1000).astype(str)+"k", "P.Vol": (odf["pe_vol"]//1000).astype(str)+"k", "P.IV": odf["pe_iv"], "P.Del": odf["pe_d"], "P.Tht": odf["pe_t"], "P.Veg": odf["pe_v"], "P.Gam": odf["pe_g"]
+        })
+        st.markdown('<div class="white-oc">' + oc_view.style.apply(lambda r: ["background-color:#DBEAFE;color:#1E3A8A;font-weight:bold" if r["STRIKE"]==atm else "" for _ in r], axis=1).hide(axis="index").to_html() + '</div>', unsafe_allow_html=True)
+
+        q1, q2 = st.columns(2)
+        st.session_state.sel_chart_strike = q1.selectbox("🎯 চার্ট Strike:", odf["strike"].tolist(), index=odf["strike"].tolist().index(st.session_state.sel_chart_strike) if st.session_state.sel_chart_strike in odf["strike"].tolist() else 0)
+        st.session_state.sel_chart_opt = q2.radio("Call / Put:", ["CE", "PE"], horizontal=True)
+
+        st.markdown("#### 🎛️ সিরিয়াল অনুযায়ী সিস্টেম অন/অফ সুইচ")
+        sw1, sw2 = st.columns(4), st.columns(4)
+        active_sys_list = []
+        for idx_s, sk in enumerate(list(all_sys.keys())):
+            col_t = sw1[idx_s] if idx_s < 4 else sw2[idx_s - 4]
+            if col_t.toggle(sk, value=(idx_s < 2), key=f"sw_{idx_s}"):
+                active_sys_list.append(sk)
+
+        for s_key in active_sys_list:
+            pkg = all_sys[s_key]
+            st.markdown(f"### {pkg['title']}")
+            p1, p2, p3 = st.columns(3)
+            p1.metric("💰 Net Credit / Debit", f"₹{pkg['net_cr_rs']:,.0f}")
+            p2.metric("🎯 Est. Peak Profit", f"₹{pkg['est_pk_rs']:,.0f}")
+            p3.metric("🛡️ Est. Guard P&L", f"₹{pkg['est_gd_rs']:,.0f}")
+
+            sc1, sc2, sc3 = st.columns([2, 1, 1])
+            with sc1:
+                if len(pkg["alerts"]) == 0:
+                    st.success(f"✅ READY | Net Delta: `{pkg['net_d']}` | Theta: `{pkg['net_t']:+.1f}`")
+                else:
+                    st.error(f"❌ BLOCKED: {', '.join(pkg['alerts'])}")
+            sys_auto = sc2.toggle(f"🤖 Auto ({pkg['sys']})", False, key=f"auto_{s_key}")
+            if sc3.button(f"🚀 ORDER {pkg['sys']}", key=f"man_{s_key}", use_container_width=True):
+                deploy_system(pkg, " [MANUAL]")
+                st.rerun()
+            lvl_key = f"{pkg['sys']}_{lvl100}"
+            fills_done = st.session_state.lvl_fills.get(lvl_key, 0)
+            dist_chk = dist50 if "BF" in pkg["sys"] else dist100
+            if sys_auto and fills_done < int(max_lvl_fills) and dist_chk <= spot_tol and len(pkg["alerts"]) == 0:
+                st.session_state.lvl_fills[lvl_key] = fills_done + 1
+                deploy_system(pkg, " [AUTO]")
+                st.rerun()
+            show_cols = ["Leg", "Expiry", "Strike", "Side", "Lots", "Delta", "IV", "LTP", "Order_Price", "Credit/Debit (₹)", "Peak_Leg_P&L (₹)", "Guard_Leg_P&L (₹)"]
+            st.html(pkg["df"][show_cols].to_html(index=False))
 
         for oid in list(st.session_state.trades.keys()):
             tr = st.session_state.trades[oid]
@@ -574,9 +631,10 @@ def render_live_terminal():
                 cltp = rec["ltp"] if (rec and rec["ltp"] > 0) else p["Entry_LTP"]
                 lpnl = (cltp - p["Entry_LTP"]) * p["Lots"] * LOT * (1 if p["Side"]=="BUY" else -1)
                 pnl += lpnl
-                det_rows.append({"Leg": p["Leg"], "Expiry": p["Expiry"], "Strike": int(p["Strike"]), "Side": p["Side"], "Lots": int(p["Lots"]), "Entry": p["Entry_LTP"], "Live_LTP": cltp, "Leg_P&L (₹)": round(lpnl, 2)})
+                det_rows.append({"Leg": p["Leg"], "Expiry": p["Expiry"], "Strike": int(p["Strike"]), "Side": p["Side"], "Lots": int(p["Lots"]), "Entry": p["Entry_LTP"], "Live_LTP": cltp, "Credit/Debit (₹)": p.get("Credit/Debit (₹)", 0), "Live_Leg_P&L (₹)": round(lpnl, 2)})
             with st.container(border=True):
-                st.subheader(f"📌 {oid} ({tr['open_time']}) | Move: {spot - tr['entry_sp']:+.1f}p | Live Net P&L: ₹{pnl:,.2f}")
+                st.subheader(f"📌 {oid} ({tr['open_time']}) | Net Credit: ₹{tr.get('net_cr_rs', 0.0):,.0f} | Live Net P&L: ₹{pnl:,.2f}")
+                st.caption(f"🎯 Est. Peak Profit: +₹{tr.get('est_pk_rs', 0.0):,.0f} | 🛡️ Est. Guard P&L: ₹{tr.get('est_gd_rs', 0.0):,.0f} | Move: {spot - tr['entry_sp']:+.1f}p")
                 st.html(pd.DataFrame(det_rows).to_html(index=False))
                 if exit_peak_on:
                     if "BF" in tr["sys"]:
@@ -624,4 +682,26 @@ def render_live_terminal():
             st.html(hdf.to_html(index=False))
 
 render_live_terminal()
-                   
+                if sl_on and pnl <= -abs(max_sl):
+                    close_system(oid, spot, pnl, "Hard Stop-Loss 🛑")
+                    st.rerun()
+                if st.button(f"❌ Close {oid} Manually", key=f"cm_{oid}"):
+                    close_system(oid, spot, pnl, "Manual Close 👤")
+                    st.rerun()
+
+    elif nav_tab == nav_opts[3]:
+        if not st.session_state.history_log:
+            st.info("📜 এখনো কোনো ক্লোজড অর্ডার নেই।")
+        else:
+            hdf = pd.DataFrame(st.session_state.history_log)
+            h1, h2, h3 = st.columns(3)
+            h1.metric("মোট ক্লোজড অর্ডার", f"{len(hdf)} টি")
+            h2.metric("সর্বমোট নিট লাভ / লস", f"₹{hdf['Net_P&L (₹)'].sum():,.2f}")
+            if h3.button("🗑️ হিস্ট্রি মুছুন"):
+                st.session_state.history_log = []
+                if os.path.exists(HIST_FILE):
+                    os.remove(HIST_FILE)
+                st.rerun()
+            st.html(hdf.to_html(index=False))
+
+render_live_terminal()
