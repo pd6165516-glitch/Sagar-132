@@ -413,9 +413,13 @@ def place_scalp(strike, otype, ltp, lots_n, side_dir="BUY", tag=""):
 
 @st.fragment(run_every=(2 if live_stream else None))
 def render_live_terminal():
+         import time
     spot, vix, odf_cur, src = fetch_real_oc_snapshot(exp_cur, a_key, a_cid, a_pin, a_totp, cid, tok)
+    time.sleep(1.1)
     _, _, odf_nxt, _ = fetch_real_oc_snapshot(exp_nxt, a_key, a_cid, a_pin, a_totp, cid, tok)
-    _, _, odf_mon, _ = fetch_real_oc_snapshot(exp_mon, a_key, a_cid, a_pin, a_totp, cid, tok)
+    odf_mon = odf_nxt if exp_mon == exp_nxt else fetch_real_oc_snapshot(exp_mon, a_key, a_cid, a_pin, a_totp, cid, tok)[2]
+
+
 
     if spot <= 0 or odf_cur.empty or odf_nxt.empty or odf_mon.empty:
         st.error(f"⚠️ **100% Real Exchange Data পাওয়া যাচ্ছে না ({src})!** বামপাশের সাইডবারে Angel One অথবা Dhan API Key দিন। কোনো ফেক/বানানো দাম দেখানো হচ্ছে না।")
