@@ -1,8 +1,8 @@
- streamlit
+streamlit
 pandas
+numpy
+plotly
 requests
+pyotp
 dhanhq
 smartapi-python
-pyotp
-logzero
-websocket-client
