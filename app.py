@@ -528,4 +528,4 @@ def main():
         )
         submit = st.form_submit_button("শুধু Paper Trade খুলুন")
     if submit:
-            st.info("Paper Trade form submitted.")
+        st.info("Paper Trade form submitted.")
