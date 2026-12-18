@@ -166,7 +166,7 @@ def calc_greeks_from_real_ltp(F, K, T, ltp, opt):
     veg = (F * disc * pdf * sqT) / 100.0
     return round(d, 3), round(gam, 4), round(tht, 1), round(veg, 1), round(iv, 2)
 
-@st.cache_data(ttl=3)
+ 
 def fetch_real_oc_snapshot(exp_name, a_k, a_c, a_p, a_t, d_c, d_t):
     spot, vix, src = 0.0, 0.0, "FEED_OFFLINE"
     ang = get_angel()
@@ -487,73 +487,7 @@ def render_live_terminal():
             st.session_state.history_log.insert(0, {"Order_ID": so["id"], "System": "SCALPER", "Open_Time": so["time"], "Close_Time": now_str, "Entry_Spot": so["entry"], "Exit_Spot": lp, "Move": f"{gain:+.2f}p", "Net_Credit (₹)": 0.0, "Exit_Reason": rsn, "Net_P&L (₹)": round(net_p, 2)})
             st.session_state.scalp_orders.pop(idx)
             save_all_state()
-    m1, m2, m3, m4, m5 = st.columns(5)
-    m1.metric(f"📈 NIFTY 50 ({src})", f"{spot:,.2f}")
-    m2.metric("🔮 Synth Fut", f"{syn_fut:,.2f}", f"{syn_fut-spot:+.2f}")
-    m3.metric("📊 India VIX", f"{vix:.2f}")
-    m4.metric("🎯 Dist (50/100)", f"{dist50:.1f} / {dist100:.1f}p")
-    m5.metric("🔵 ATM / 100-Lvl", f"{atm} / {lvl100}")
-
-    all_sys, oc_full = build_all_systems(spot, vix, odf_cur, odf_nxt, odf_mon)
-    tot_open = len(st.session_state.trades) + len(st.session_state.scalp_orders)
-
-    nav_opts = [
-        "🧩 Option Chain & Serial Builder",
-        "📈 Dhan Pro Chart & Scalper",
-        f"📋 Active Orders ({tot_open} Saved Open)",
-        f"📜 Order History ({len(st.session_state.history_log)} Saved Closed)"
-    ]
-    nav_tab = st.radio("Navigation:", nav_opts, horizontal=True, label_visibility="collapsed")
-
-    if nav_tab == nav_opts[0]:
-        oc_exp_sel = st.radio("Option Chain Expiry:", [exp_cur, exp_nxt], horizontal=True)
-        odf = odf_cur if oc_exp_sel == exp_cur else odf_nxt
-        oc_view = pd.DataFrame({
-            "C.Gam": odf["ce_g"], "C.Veg": odf["ce_v"], "C.Tht": odf["ce_t"], "C.Del": odf["ce_d"], "C.IV": odf["ce_iv"], "C.Vol": (odf["ce_vol"]//1000).astype(str)+"k", "C.OI": (odf["ce_oi"]//1000).astype(str)+"k", "C.LTP": odf["ce_ltp"],
-            "STRIKE": odf["strike"],
-            "P.LTP": odf["pe_ltp"], "P.OI": (odf["pe_oi"]//1000).astype(str)+"k", "P.Vol": (odf["pe_vol"]//1000).astype(str)+"k", "P.IV": odf["pe_iv"], "P.Del": odf["pe_d"], "P.Tht": odf["pe_t"], "P.Veg": odf["pe_v"], "P.Gam": odf["pe_g"]
-        })
-        st.markdown('<div class="white-oc">' + oc_view.style.apply(lambda r: ["background-color:#DBEAFE;color:#1E3A8A;font-weight:bold" if r["STRIKE"]==atm else "" for _ in r], axis=1).hide(axis="index").to_html() + '</div>', unsafe_allow_html=True)
-
-        q1, q2 = st.columns(2)
-        st.session_state.sel_chart_strike = q1.selectbox("🎯 চার্ট Strike:", odf["strike"].tolist(), index=odf["strike"].tolist().index(st.session_state.sel_chart_strike) if st.session_state.sel_chart_strike in odf["strike"].tolist() else 0)
-        st.session_state.sel_chart_opt = q2.radio("Call / Put:", ["CE", "PE"], horizontal=True)
-
-        st.markdown("#### 🎛️ সিরিয়াল অনুযায়ী সিস্টেম অন/অফ সুইচ")
-        sw1, sw2 = st.columns(4), st.columns(4)
-        active_sys_list = []
-        for idx_s, sk in enumerate(list(all_sys.keys())):
-            col_t = sw1[idx_s] if idx_s < 4 else sw2[idx_s - 4]
-            if col_t.toggle(sk, value=(idx_s < 2), key=f"sw_{idx_s}"):
-                active_sys_list.append(sk)
-
-        for s_key in active_sys_list:
-            pkg = all_sys[s_key]
-            st.markdown(f"### {pkg['title']}")
-            p1, p2, p3 = st.columns(3)
-            p1.metric("💰 Net Credit / Debit", f"₹{pkg['net_cr_rs']:,.0f}")
-            p2.metric("🎯 Est. Peak Profit", f"₹{pkg['est_pk_rs']:,.0f}")
-            p3.metric("🛡️ Est. Guard P&L", f"₹{pkg['est_gd_rs']:,.0f}")
-
-            sc1, sc2, sc3 = st.columns([2, 1, 1])
-            with sc1:
-                if len(pkg["alerts"]) == 0:
-                    st.success(f"✅ READY | Net Delta: `{pkg['net_d']}` | Theta: `{pkg['net_t']:+.1f}`")
-                else:
-                    st.error(f"❌ BLOCKED: {', '.join(pkg['alerts'])}")
-            sys_auto = sc2.toggle(f"🤖 Auto ({pkg['sys']})", False, key=f"auto_{s_key}")
-            if sc3.button(f"🚀 ORDER {pkg['sys']}", key=f"man_{s_key}", use_container_width=True):
-                deploy_system(pkg, " [MANUAL]")
-                st.rerun()
-            lvl_key = f"{pkg['sys']}_{lvl100}"
-            fills_done = st.session_state.lvl_fills.get(lvl_key, 0)
-            dist_chk = dist50 if "BF" in pkg["sys"] else dist100
-            if sys_auto and fills_done < int(max_lvl_fills) and dist_chk <= spot_tol and len(pkg["alerts"]) == 0:
-                st.session_state.lvl_fills[lvl_key] = fills_done + 1
-                deploy_system(pkg, " [AUTO]")
-                st.rerun()
-            show_cols = ["Leg", "Expiry", "Strike", "Side", "Lots", "Delta", "IV", "LTP", "Order_Price", "Credit/Debit (₹)", "Peak_Leg_P&L (₹)", "Guard_Leg_P&L (₹)"]
-            st.html(pkg["df"][show_cols].to_html(index=False))
+     
 
     m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric(f"📈 NIFTY 50 ({src})", f"{spot:,.2f}")
