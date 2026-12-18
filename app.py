@@ -487,7 +487,7 @@ def render_live_terminal():
             st.session_state.history_log.insert(0, {"Order_ID": so["id"], "System": "SCALPER", "Open_Time": so["time"], "Close_Time": now_str, "Entry_Spot": so["entry"], "Exit_Spot": lp, "Move": f"{gain:+.2f}p", "Net_Credit (₹)": 0.0, "Exit_Reason": rsn, "Net_P&L (₹)": round(net_p, 2)})
             st.session_state.scalp_orders.pop(idx)
             save_all_state()
-        m1, m2, m3, m4, m5 = st.columns(5)
+    m1, m2, m3, m4, m5 = st.columns(5)
     m1.metric(f"📈 NIFTY 50 ({src})", f"{spot:,.2f}")
     m2.metric("🔮 Synth Fut", f"{syn_fut:,.2f}", f"{syn_fut-spot:+.2f}")
     m3.metric("📊 India VIX", f"{vix:.2f}")
