@@ -527,5 +527,5 @@ def main():
             value=max(1, lot_default), step=1
         )
         submit = st.form_submit_button("শুধু Paper Trade খুলুন")
-    if submit:
-      
+        if submit:
+            st.info("Paper Trade form submitted.")
