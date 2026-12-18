@@ -2,7 +2,8 @@ streamlit
 pandas
 numpy
 plotly
-requests
-pyotp
 dhanhq
 smartapi-python
+pyotp
+requests
+logzero
